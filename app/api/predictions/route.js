@@ -111,15 +111,17 @@ async function buildReport() {
     currentWeek, trainingSignature, dataSources:external.dataSources,dataCoverage:external.dataCoverage };
 }
 async function getPerformance(currentWeek) {
+  // Preserve historical team forecasts across model-version changes. Player-model
+  // releases must not make valid team-model snapshots disappear from game analysis.
   const result = await query(`WITH latest AS (
       SELECT DISTINCT ON (competition_type,source_game_id) *
-      FROM public.market_predictions WHERE model_version=$1
+      FROM public.market_predictions
       ORDER BY competition_type,source_game_id,generated_at DESC,id DESC
     )
     SELECT p.*,g.away_score,g.home_score,g.total_points AS actual_total,g.ats_result
     FROM latest p LEFT JOIN public.games g
     ON g.competition_type=p.competition_type AND g.source_game_id=p.source_game_id
-    ORDER BY p.game_date DESC,p.game_time DESC NULLS LAST`,[MODEL_VERSION]);
+    ORDER BY p.game_date DESC,p.game_time DESC NULLS LAST`);
   const scored = result.rows.filter(row => row.away_score != null && row.home_score != null);
   const winnerRows = scored.filter(row => Number(row.home_score) !== Number(row.away_score));
   const winnerHits = winnerRows.filter(row => (Number(row.predicted_home_win_probability) >= 0.5) === (Number(row.home_score) > Number(row.away_score))).length;
@@ -147,6 +149,7 @@ async function getPerformance(currentWeek) {
         (date >= currentWeek.start && date <= currentWeek.forecastEnd);
     }).slice(0,30).map(row=>({
       game_date:String(row.game_date).slice(0,10),away_team:row.away_team,home_team:row.home_team,
+      model_version:row.model_version,
       predicted_home_win_probability:Number(row.predicted_home_win_probability),
       predicted_home_cover_probability:row.predicted_home_cover_probability==null?null:Number(row.predicted_home_cover_probability),
       predicted_over_probability:row.predicted_over_probability==null?null:Number(row.predicted_over_probability),
