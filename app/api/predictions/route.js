@@ -147,7 +147,7 @@ async function getPerformance(currentWeek) {
       const date = String(row.game_date).slice(0,10);
       return (row.away_score != null && row.home_score != null) ||
         (date >= currentWeek.start && date <= currentWeek.forecastEnd);
-    }).slice(0,30).map(row=>({
+    }).map(row=>({
       game_date:String(row.game_date).slice(0,10),away_team:row.away_team,home_team:row.home_team,
       model_version:row.model_version,
       predicted_home_win_probability:Number(row.predicted_home_win_probability),
