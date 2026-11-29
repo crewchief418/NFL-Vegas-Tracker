@@ -797,3 +797,16 @@ input, select { max-width: 100%; }
 .drawer-group-toggle h3{margin:0}
 .drawer-group-toggle>span{color:#e7b84e;font-size:18px}
 @media(max-width:700px){.global-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.global-filter-bar{padding:13px}.global-filter-heading{align-items:flex-start;flex-direction:column;gap:4px}}
+
+.tracker-upcoming{margin:0 0 14px;border:1px solid #26364b;border-radius:10px;overflow:hidden;background:#0e1929}
+.tracker-upcoming>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;cursor:pointer;list-style:none;color:#e7edf6;font-weight:850}
+.tracker-upcoming>summary::-webkit-details-marker{display:none}
+.tracker-upcoming>summary:before{content:"▸";color:#e7b84e;font-size:16px;transition:transform .15s}
+.tracker-upcoming[open]>summary:before{transform:rotate(90deg)}
+.tracker-upcoming>summary span{padding:3px 8px;border-radius:20px;background:#26364b;color:#e7edf6;font-size:11px}
+.tracker-upcoming>summary small{width:100%;padding-left:26px;color:#91a4bb;font-size:10px;font-weight:500}
+.tracker-upcoming .tracker-group{margin:0;border:0;border-radius:0}
+.matchup-team-score{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.matchup-team-score img{width:54px;height:54px;object-fit:contain}
+.matchup-team-score span{font-weight:800}
+@media(max-width:650px){.matchup-team-score img{width:42px;height:42px}.tracker-upcoming>summary{padding:12px}}
