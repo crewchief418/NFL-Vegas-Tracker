@@ -470,7 +470,13 @@ export default function Home() {
   },[teams,completed]);
   const focusedPerformance=team==="all"?null:performanceInsights.rows.find(r=>r.name===team);
   const confidenceOrder={High:0,Moderate:1,Low:2,Lean:2};
-  const visiblePredictions=[...(predictionData?.upcoming||[])].sort((a,b)=>(confidenceOrder[a.confidence]??3)-(confidenceOrder[b.confidence]??3)||String(a.game_date).localeCompare(String(b.game_date))||String(a.game_time||"").localeCompare(String(b.game_time||"")));
+  const visiblePredictions=[...(predictionData?.upcoming||[])].filter(game=>{
+    const year=Number(String(game.game_date||"").slice(0,4));
+    if(seasonFrom!=="all"&&year<Number(seasonFrom))return false;
+    if(seasonTo!=="all"&&year>Number(seasonTo))return false;
+    if(team!=="all"&&game.away_team!==team&&game.home_team!==team)return false;
+    return true;
+  }).sort((a,b)=>(confidenceOrder[a.confidence]??3)-(confidenceOrder[b.confidence]??3)||String(a.game_date).localeCompare(String(b.game_date))||String(a.game_time||"").localeCompare(String(b.game_time||"")));
   const dataSourceLabels={nflverse_team_stats:"NFL team stats",nflverse_player_stats:"NFL player stats",nflverse_injuries:"Injury reports",open_meteo_weather:"Stadium weather",espn_closing_lines:"ESPN closing lines"};
 
   function analyticsTable() {
@@ -646,7 +652,7 @@ export default function Home() {
           <div className="prediction-phase-head"><span className="prediction-phase-number">02</span><div><span className="eyebrow">PHASE 2 · UPCOMING GAMES</span><h3>Pregame predictions</h3><p>Every game in the current NFL week stays visible until its final score is entered. Pregame forecasts remain on screen after kickoff and are not refreshed once a game starts.</p></div></div>
           <div className="prediction-topline"><span className="trend-footnote">Saved current sportsbook odds · refreshes overnight or when you press the button · separate from closing lines</span><button type="button" style={buttonStyle} disabled={currentLinesBusy} onClick={refreshCurrentLines}>{currentLinesBusy?"Loading current lines…":"Refresh current Vegas lines"}</button></div>
           {currentLinesMessage&&<div className="notice" role="status">{currentLinesMessage}</div>}
-          {predictionData.upcoming.length===0?<div className="viz-card"><p className="empty">No uncompleted games remain in the current NFL week.</p></div>:<div className="prediction-game-grid">
+          {visiblePredictions.length===0?<div className="viz-card"><p className="empty">No uncompleted games remain in the current NFL week.</p></div>:<div className="prediction-game-grid">
             {visiblePredictions.map(game=>{
               const homePct=Math.round(game.predicted_home_win_probability*100),awayPct=100-homePct;
               const homeScore=(game.predicted_total_points+game.predicted_home_margin)/2,awayScore=game.predicted_total_points-homeScore;
