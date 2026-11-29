@@ -35,9 +35,11 @@ export async function GET(request) {
     if (!validCompetition(competition)) return NextResponse.json({error:"Invalid competition type"},{status:400});
     const values=[]; let where="WHERE 1=1";
     if(competition!=="all"){values.push(competition);where+=` AND competition_type=$${values.length}`;}
-    const season=searchParams.get("season"), team=searchParams.get("team"), completed=searchParams.get("completed");
-    if(season&&/^\d{4}$/.test(season)){values.push(Number(season));where+=` AND season=$${values.length}`;}
-    if(team){values.push(team);where+=` AND (away_team=$${values.length} OR home_team=$${values.length})`;}
+    const season=searchParams.get("season"), seasonFrom=searchParams.get("seasonFrom"), seasonTo=searchParams.get("seasonTo"), team=searchParams.get("team"), completed=searchParams.get("completed");
+    if(season&&/^\d{4}$/.test(season)){values.push(Number(season));where+=` AND season=${values.length}`;}
+    if(seasonFrom&&/^\d{4}$/.test(seasonFrom)){values.push(Number(seasonFrom));where+=" AND season >= $"+values.length;}
+    if(seasonTo&&/^\d{4}$/.test(seasonTo)){values.push(Number(seasonTo));where+=" AND season <= $"+values.length;}
+    if(team){values.push(team);where+=` AND (away_team=${values.length} OR home_team=${values.length})`;}
     if(completed==="1")where+=" AND away_score IS NOT NULL";
     if(completed==="0")where+=" AND away_score IS NULL";
     const result=await query(`SELECT source_game_id,competition_type,season,game_type,
