@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 
 const navGroups = [
   {label:"Overview",items:["Overview"]},
-  {label:"Games",items:["Game Tracker","Matchup Analyzer","Game Drill-Down"]},
+  {label:"Games",items:["Game Tracker","Matchup Analyzer"]},
   {label:"Teams",items:["Team Performance","Points"]},
-  {label:"Betting",items:["Against Spread","Over/Under"]},
-  {label:"Predictions",items:["Predictions","Model Performance","Why This Pick","Simulation Center","Market Predictions"]},
-  {label:"Analytics",items:["Trend Finder","Season Trends","Streak Tracker","Market Insights","Situational Trends","Performance Insights"]}
+  {label:"Betting Performance",items:["Against Spread","Over/Under"]},
+  {label:"Predictions",items:["Predictions","Market Predictions","Why This Pick"]},
+  {label:"Model Analytics",items:["Model Performance","Simulation Center","Trend Finder","Season Trends","Streak Tracker","Market Insights","Situational Trends","Performance Insights"]}
 ];
 const tabs = navGroups.flatMap(group=>group.items);
 const divisions = {
@@ -102,7 +102,7 @@ async function readApiJson(response,fallback){
 }
 
 export default function Home() {
-  const [tab,setTab]=useState("Overview"), [competition,setCompetition]=useState("regular"), [season,setSeason]=useState("all"), [team,setTeam]=useState("all"), [status,setStatus]=useState("all"), [openNav,setOpenNav]=useState(""), [menuOpen,setMenuOpen]=useState(false), [matchupA,setMatchupA]=useState("Bills"), [matchupB,setMatchupB]=useState("Dolphins"), [trendMetric,setTrendMetric]=useState("ats"), [trendWindow,setTrendWindow]=useState("10"), [streakMetric,setStreakMetric]=useState("wins"), [drilldown,setDrilldown]=useState({team:"all",metric:"all",label:"All completed games"});
+  const [tab,setTab]=useState("Overview"), [competition,setCompetition]=useState("regular"), [seasonFrom,setSeasonFrom]=useState("all"), [seasonTo,setSeasonTo]=useState("all"), [team,setTeam]=useState("all"), [status,setStatus]=useState("all"), [openNav,setOpenNav]=useState("Overview"), [menuOpen,setMenuOpen]=useState(false), [matchupA,setMatchupA]=useState("Bills"), [matchupB,setMatchupB]=useState("Dolphins"), [trendMetric,setTrendMetric]=useState("ats"), [trendWindow,setTrendWindow]=useState("10"), [streakMetric,setStreakMetric]=useState("wins"), [drilldown,setDrilldown]=useState({team:"all",metric:"all",label:"All completed games"});
   const [games,setGames]=useState([]), [busy,setBusy]=useState(false), [message,setMessage]=useState(""), [toast,setToast]=useState(""), [selected,setSelected]=useState(null), [showEditor,setShowEditor]=useState(false), [gameSearch,setGameSearch]=useState("");
   const [predictionData,setPredictionData]=useState(null), [predictionBusy,setPredictionBusy]=useState(false), [predictionError,setPredictionError]=useState("");
   const [simulationData,setSimulationData]=useState(null), [simulationBusy,setSimulationBusy]=useState(false), [simulationError,setSimulationError]=useState("");
@@ -168,12 +168,10 @@ export default function Home() {
     setBusy(true); setMessage("");
     try {
       const qs=new URLSearchParams({competition});
-      // The Game Tracker is a current-season workspace; historical records
-      // are still loaded for every analytics page and remain in the database.
-      if(tab==="Game Tracker") qs.set("season",String(CURRENT_NFL_SEASON));
-      else if(season!=="all") qs.set("season",season);
-      if(team!=="all"&&!["Matchup Analyzer","Trend Finder","Game Drill-Down","Streak Tracker"].includes(tab)) qs.set("team",team);
-      if(!["Game Drill-Down","Streak Tracker"].includes(tab)){
+      if(seasonFrom!=="all") qs.set("seasonFrom",seasonFrom);
+      if(seasonTo!=="all") qs.set("seasonTo",seasonTo);
+      if(team!=="all"&&tab!=="Matchup Analyzer") qs.set("team",team);
+      if(tab!=="Streak Tracker"){
         if(status==="completed") qs.set("completed","1");
         if(status==="upcoming") qs.set("completed","0");
       }
@@ -186,7 +184,7 @@ export default function Home() {
       setForm(previous=>({...previous,away_score:nextSelected?.away_score??"",home_score:nextSelected?.home_score??""}));
     } catch(e) { setMessage(e.message); } finally { setBusy(false); }
   }
-  useEffect(()=>{if(tab!=="Market Predictions")loadGames();},[competition,season,team,status,tab]);
+  useEffect(()=>{if(tab!=="Market Predictions")loadGames();},[competition,seasonFrom,seasonTo,team,status,tab]);
   useEffect(()=>{if(tab==="Market Predictions"||tab==="Game Tracker")loadCachedCurrentLines();},[tab]);
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(""),2600);return ()=>clearTimeout(timer);},[toast]);
   useEffect(()=>{if(!dataRefreshMessage)return;const timer=setTimeout(()=>setDataRefreshMessage(""),7000);return ()=>clearTimeout(timer);},[dataRefreshMessage]);
@@ -221,7 +219,7 @@ export default function Home() {
     loadSavedPredictions();
     return()=>{cancelled=true;};
   },[tab]);
-  const seasons=useMemo(()=>[...new Set(games.map(g=>g.season))].sort((a,b)=>b-a),[games]);
+  const seasons=useMemo(()=>Array.from({length:CURRENT_NFL_SEASON-2013+1},(_,i)=>String(CURRENT_NFL_SEASON-i)),[]);
   const teams=useMemo(()=>[...new Set(games.flatMap(g=>[g.away_team,g.home_team]))].sort(),[games]);
   const completed=games.filter(g=>g.away_score!=null&&g.home_score!=null);
   const homeWins=completed.filter(g=>g.home_score>g.away_score).length, awayWins=completed.length-homeWins;
@@ -339,7 +337,7 @@ export default function Home() {
     try {
       const response=await fetch("/api/games",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...newGame,competition_type:competition})}),data=await response.json();
       if(!response.ok)throw new Error(data.error||"Could not create game");
-      setShowNew(false);setMessage(`Game created · #${data.source_game_id}`);setSeason(String(newGame.season));setTeam("all");setStatus("all");await loadGames();
+      setShowNew(false);setMessage(`Game created · #${data.source_game_id}`);setSeasonFrom(String(newGame.season));setSeasonTo(String(newGame.season));setTeam("all");setStatus("all");await loadGames();
     }catch(e){setMessage(e.message);}finally{setBusy(false);}
   }
 
@@ -443,7 +441,7 @@ export default function Home() {
     if(d.metric==="under")return g.over_under_line!=null&&g.total_points!=null&&Number(g.total_points)<Number(g.over_under_line);
     return true;
   }).sort((a,b)=>b.game_date.localeCompare(a.game_date)),[completed,drilldown]);
-  function openDrilldown(teamName,metric,label,location="all"){setDrilldown({team:teamName||"all",metric:metric||"all",location,label:label||"All completed games"});setTab("Game Drill-Down");setStatus("all");setTeam("all");}
+  function openDrilldown(teamName,metric,label,location="all"){setTeam(teamName||"all");setTab("Game Tracker");setStatus("completed");setGameSearch("");}
 
 
   const marketInsights=useMemo(()=>{
@@ -504,11 +502,17 @@ export default function Home() {
   return <main className="shell">
     <header className="topbar"><div className="topbar-brand"><button type="button" className="menu-toggle" aria-label="Open navigation menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(true)}>☰</button><div><div className="eyebrow">NFL DATA & BETTING ANALYTICS</div><h1>NFL Vegas Tracker</h1><p>Game results · point spreads · historical trends since 2013.</p></div></div></header>
     {tab==="Game Tracker"&&<section className="metrics"><div><span>GAMES IN VIEW</span><strong>{games.length.toLocaleString()}</strong></div><div><span>COMPLETED</span><strong>{completed.length.toLocaleString()}</strong></div><div><span>HOME WINS</span><strong>{homeWins.toLocaleString()}</strong></div><div><span>AWAY WINS</span><strong>{awayWins.toLocaleString()}</strong></div></section>}
-    {menuOpen&&<><button type="button" className="drawer-scrim" aria-label="Close navigation menu" onClick={()=>setMenuOpen(false)}/><aside className="side-drawer" aria-label="Main navigation"><div className="drawer-head"><div><span className="eyebrow">NFL VEGAS TRACKER</span><h2>Navigation</h2></div><button type="button" className="drawer-close" aria-label="Close navigation menu" onClick={()=>setMenuOpen(false)}>×</button></div>{navGroups.map(group=><section className="drawer-group" key={group.label}><h3>{group.label}</h3>{group.items.map(item=><button type="button" key={item} className={tab===item?"selected":""} onClick={()=>{setTab(item);setMenuOpen(false);}}>{item}{tab===item&&<span>●</span>}</button>)}</section>)}<section className="drawer-group"><h3>Help</h3><a className="drawer-help" href="/guide" onClick={()=>setMenuOpen(false)}>FAQ / What does this mean?</a></section></aside></>}
-    <section className="panel"><div className="toolbar"><div><h2>{tab}</h2><p>{tab==="Market Predictions"?"Current NFL week · pregame forecasts stay visible through the final whistle":competition==="all"?"Regular season + playoffs":competition==="regular"?"Regular season":"Playoffs"} · {tab==="Market Predictions"?"all available seasons":"historical game database"}</p></div><div className="filters">
-      {!["Market Predictions","Predictions","Model Performance","Why This Pick","Simulation Center"].includes(tab)&&<select aria-label="Competition" style={inputStyle} value={competition} onChange={e=>{setCompetition(e.target.value);setSeason("all");setTeam("all");}}><option value="all">Regular + Playoffs</option><option value="regular">Regular Season</option><option value="playoffs">Playoffs</option></select>}
-      {!["Game Tracker","Market Predictions","Predictions","Model Performance","Why This Pick"].includes(tab)&&<select aria-label="Season" style={inputStyle} value={season} onChange={e=>setSeason(e.target.value)}><option value="all">All Seasons</option>{seasons.map(s=><option key={s} value={s}>{s}</option>)}</select>}
-      {["Team Performance","Against Spread","Over/Under","Points","Performance Insights"].includes(tab)&&<TeamPicker value={team} onChange={setTeam} teams={Object.keys(teamAssets)} allowAll placeholder="All Teams" compact/>}
+    {menuOpen&&<><button type="button" className="drawer-scrim" aria-label="Close navigation menu" onClick={()=>setMenuOpen(false)}/><aside className="side-drawer" aria-label="Main navigation"><div className="drawer-head"><div><span className="eyebrow">NFL VEGAS TRACKER</span><h2>Navigation</h2></div><button type="button" className="drawer-close" aria-label="Close navigation menu" onClick={()=>setMenuOpen(false)}>×</button></div>{navGroups.map(group=><section className="drawer-group" key={group.label}><button type="button" className="drawer-group-toggle" aria-expanded={openNav===group.label} onClick={()=>setOpenNav(openNav===group.label?"":group.label)}><h3>{group.label}</h3><span>{openNav===group.label?"−":"+"}</span></button>{openNav===group.label&&group.items.map(item=><button type="button" key={item} className={tab===item?"selected":""} onClick={()=>{setTab(item);setMenuOpen(false);}}>{item}{tab===item&&<span>●</span>}</button>)}</section>)}<section className="drawer-group"><h3>Help</h3><a className="drawer-help" href="/guide" onClick={()=>setMenuOpen(false)}>FAQ / What does this mean?</a></section></aside></>}
+    <section className="global-filter-bar" aria-label="Global filters">
+      <div className="global-filter-heading"><span className="eyebrow">APP-WIDE FILTERS</span><span>Selections apply throughout the app</span></div>
+      <div className="global-filter-controls">
+        <label>FROM SEASON<select aria-label="From season" style={inputStyle} value={seasonFrom} onChange={e=>{const next=e.target.value;setSeasonFrom(next);if(next!=="all"&&seasonTo!=="all"&&Number(next)>Number(seasonTo))setSeasonTo(next);}}><option value="all">Earliest available</option>{seasons.map(y=><option key={y} value={y}>{y}</option>)}</select></label>
+        <label>THROUGH SEASON<select aria-label="Through season" style={inputStyle} value={seasonTo} onChange={e=>{const next=e.target.value;setSeasonTo(next);if(next!=="all"&&seasonFrom!=="all"&&Number(next)<Number(seasonFrom))setSeasonFrom(next);}}><option value="all">Latest available</option>{seasons.map(y=><option key={y} value={y}>{y}</option>)}</select></label>
+        <label>TEAM<select aria-label="Team" style={inputStyle} value={team} onChange={e=>setTeam(e.target.value)}><option value="all">All Teams</option>{Object.keys(teamAssets).sort().map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+        <label>COMPETITION<select aria-label="Competition" style={inputStyle} value={competition} onChange={e=>setCompetition(e.target.value)}><option value="all">Regular + Playoffs</option><option value="regular">Regular Season</option><option value="playoffs">Playoffs</option></select></label>
+      </div>
+    </section>
+    <section className="panel"><div className="toolbar"><div><h2>{tab}</h2><p>{tab==="Market Predictions"?"Current NFL week · pregame forecasts stay visible through the final whistle":competition==="all"?"Regular season + playoffs":competition==="regular"?"Regular season":"Playoffs"} · "+(seasonFrom==="all"&&seasonTo==="all"?"all seasons":(seasonFrom==="all"?"earliest":seasonFrom)+"–"+(seasonTo==="all"?"latest":seasonTo))+" · "+(team==="all"?"all teams":team)+"</p></div><div className="filters">
       {tab==="Game Tracker"&&<select aria-label="Game status" style={inputStyle} value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All Games</option><option value="completed">Completed</option><option value="upcoming">Not Played</option></select>}
       {tab==="Game Tracker"&&<button style={buttonStyle} disabled={competition==="all"} title={competition==="all"?"Choose Regular Season or Playoffs to add a game":""} onClick={()=>setShowNew(true)}>+ Add Game</button>}
     </div></div>
