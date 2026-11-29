@@ -302,7 +302,27 @@ button:disabled { opacity: .55; cursor: wait !important; }
 
 
 /* Market Predictions dashboard */
-.prediction-dashboard{display:grid;gap:20px;min-width:0}
+.analytics:has(.prediction-dashboard)>.analytics-intro{margin-bottom:2px}
+.analytics:has(.prediction-dashboard)>.analytics-intro h3{margin-bottom:0}
+.prediction-dashboard{display:grid;gap:12px;min-width:0}
+.prediction-main-actions{padding:10px 14px;min-height:48px}
+.prediction-main-actions>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.prediction-main-actions>div>b{font-size:13px;color:#edf3fa}
+.prediction-main-actions .trend-footnote{font-size:10px}
+.prediction-secondary{border:1px solid #344960;border-radius:12px;background:#111d2b;overflow:hidden}
+.prediction-secondary>summary,.market-card-details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;color:#dbe5f0;font-size:12px;font-weight:800}
+.prediction-secondary>summary::-webkit-details-marker,.market-card-details>summary::-webkit-details-marker{display:none}
+.prediction-secondary>summary:after,.market-card-details>summary:after{content:"+";font-size:18px;color:#e8bd58}
+.prediction-secondary[open]>summary:after,.market-card-details[open]>summary:after{content:"−"}
+.prediction-secondary[open]>.prediction-phase{margin:0 10px 10px}
+.prediction-upcoming-phase{padding:0;border:0;background:transparent}
+.prediction-upcoming-head{margin:0 0 8px;padding:0}
+.prediction-upcoming-head h3{font-size:19px;margin:2px 0}
+.prediction-upcoming-head p{font-size:11px}
+.market-card-details{margin-top:9px;border-top:1px solid #34496066}
+.market-card-details>summary{padding:10px 2px}
+.market-card-details .why-pick-inline,.market-card-details .market-simulation-inline{margin-top:0}
+.market-card-details .why-pick-inline-heading{display:none}
 .prediction-topline{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border:1px solid #354960;border-radius:13px;background:linear-gradient(125deg,#1a2a3e,#111c2a)}
 .prediction-topline p{margin:5px 0 0;color:#a9b7c8;font-size:12px}
 .prediction-phase{min-width:0;padding:18px;border:1px solid #2b3e54;border-radius:15px;background:linear-gradient(145deg,#142235,#101a28)}
