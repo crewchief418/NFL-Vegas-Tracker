@@ -7,7 +7,7 @@ const navGroups = [
   {label:"Games",items:["Game Tracker","Matchup Analyzer"]},
   {label:"Teams",items:["Team Performance","Points"]},
   {label:"Betting Performance",items:["Against Spread","Over/Under"]},
-  {label:"Predictions",items:["Predictions","Market Predictions","Why This Pick"]},
+  {label:"Market",items:["Market Predictions"]},
   {label:"Model Analytics",items:["Model Performance","Simulation Center","Trend Finder","Season Trends","Streak Tracker","Market Insights","Situational Trends","Performance Insights"]}
 ];
 const tabs = navGroups.flatMap(group=>group.items);
@@ -219,6 +219,22 @@ export default function Home() {
     loadSavedPredictions();
     return()=>{cancelled=true;};
   },[tab]);
+  useEffect(()=>{
+    if(tab!=="Market Predictions"||!predictionData)return;
+    let cancelled=false;
+    async function runMarketSimulations(){
+      setSimulationBusy(true);setSimulationError("");
+      try{
+        const response=await fetch("/api/simulations",{cache:"no-store"});
+        const data=await readApiJson(response,"Unable to run game simulations");
+        if(!response.ok)throw new Error(data.error||"Unable to run game simulations");
+        if(!cancelled)setSimulationData(data);
+      }catch(error){if(!cancelled){setSimulationData(null);setSimulationError(error.message);}}
+      finally{if(!cancelled)setSimulationBusy(false);}
+    }
+    runMarketSimulations();
+    return()=>{cancelled=true;};
+  },[tab,predictionData?.generatedAt]);
   const seasons=useMemo(()=>Array.from({length:CURRENT_NFL_SEASON-2013+1},(_,i)=>String(CURRENT_NFL_SEASON-i)),[]);
   const teams=useMemo(()=>[...new Set(games.flatMap(g=>[g.away_team,g.home_team]))].sort(),[games]);
   const completed=games.filter(g=>g.away_score!=null&&g.home_score!=null);
@@ -671,6 +687,29 @@ export default function Home() {
                 </div>
                 {(game.predicted_home_cover_probability!=null||game.predicted_over_probability!=null)&&<div className="prediction-probability-footer">{game.predicted_home_cover_probability!=null&&<span>Home cover: <b>{Math.round(game.predicted_home_cover_probability*100)}%</b></span>}{game.predicted_over_probability!=null&&<span>Over: <b>{Math.round(game.predicted_over_probability*100)}%</b></span>}</div>}
                 {(game.feature_snapshot?.home_quarterback_report?.status||game.feature_snapshot?.away_quarterback_report?.status||game.feature_snapshot?.weather)&&<div className="prediction-probability-footer">{(game.feature_snapshot.home_quarterback_report?.status||game.feature_snapshot.away_quarterback_report?.status)&&<span>QB reports: <b>{[game.feature_snapshot.away_quarterback_report,game.feature_snapshot.home_quarterback_report].filter(x=>x?.status).map(x=>x.player+" — "+x.status).join(" · ")}</b></span>}{game.feature_snapshot.weather&&<span>{game.feature_snapshot.weather.stadium}: <b>{game.feature_snapshot.weather.wind_max_mph==null?"Indoor / no outdoor forecast":game.feature_snapshot.weather.wind_max_mph+" mph wind"}{game.feature_snapshot.weather.precipitation_in==null?"":" · "+game.feature_snapshot.weather.precipitation_in+" in precip"}</b></span>}<span><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather by Open-Meteo</a></span></div>}
+                <section className="why-pick-inline">
+                  <div className="why-pick-inline-heading"><b>Why this pick?</b><span>Model inputs behind the lean toward {favorite}</span></div>
+                  <div className="why-pick-inline-grid">
+                    <div><small>TEAM STRENGTH (ELO)</small><b>{game.feature_snapshot?.away_elo==null||game.feature_snapshot?.home_elo==null?"Not available":`${game.away_team} ${Number(game.feature_snapshot.away_elo).toFixed(0)} · ${game.home_team} ${Number(game.feature_snapshot.home_elo).toFixed(0)}`}</b></div>
+                    <div><small>RECENT SCORING</small><b>{game.feature_snapshot?.away_recent_scoring==null||game.feature_snapshot?.home_recent_scoring==null?"Not available":`${game.away_team} ${Number(game.feature_snapshot.away_recent_scoring).toFixed(1)} · ${game.home_team} ${Number(game.feature_snapshot.home_recent_scoring).toFixed(1)} PPG`}</b></div>
+                    <div><small>RECENT POINTS ALLOWED</small><b>{game.feature_snapshot?.away_recent_points_allowed==null||game.feature_snapshot?.home_recent_points_allowed==null?"Not available":`${game.away_team} ${Number(game.feature_snapshot.away_recent_points_allowed).toFixed(1)} · ${game.home_team} ${Number(game.feature_snapshot.home_recent_points_allowed).toFixed(1)} PPG`}</b></div>
+                    <div><small>CONTEXT ADJUSTMENTS</small><b>{[["Efficiency",game.feature_snapshot?.team_efficiency_adjustment],["QB",game.feature_snapshot?.quarterback_performance_adjustment],["Injuries",game.feature_snapshot?.quarterback_injury_adjustment]].filter(([,v])=>v!=null).map(([k,v])=>k+" "+(Number(v)>0?"+":"")+Number(v).toFixed(1)).join(" · ")||"No validated adjustment available"}</b></div>
+                  </div>
+                  {(game.feature_snapshot?.away_quarterback_report?.status||game.feature_snapshot?.home_quarterback_report?.status)&&<p className="trend-footnote">QB status: {[game.feature_snapshot.away_quarterback_report,game.feature_snapshot.home_quarterback_report].filter(x=>x?.status).map(x=>(x.player||"QB")+" — "+x.status).join(" · ")}</p>}
+                  <p className="trend-footnote">These are the saved pregame inputs, not proof that any single factor caused the pick.</p>
+                </section>
+                <section className="market-simulation-inline">
+                  <div className="why-pick-inline-heading"><b>Game simulation</b><span>{simulationBusy?"Running 10,000 outcomes…":simulationData?"10,000 historical-error simulations":"Simulation pending"}</span></div>
+                  {(()=>{const sim=simulationData?.simulations?.find(x=>x.competition_type===game.competition_type&&Number(x.source_game_id)===Number(game.source_game_id));return simulationBusy?<p className="trend-footnote">Running the matchup through the historical outcome distribution…</p>:simulationError?<p className="trend-footnote">Simulation unavailable: {simulationError}</p>:!sim?<p className="trend-footnote">No simulation result is available for this matchup.</p>:!sim.available?<p className="trend-footnote">{sim.reason}</p>:<div className="market-simulation-results">
+                    <div><small>SIMULATED SCORE</small><b>{game.away_team} {sim.projectedAwayScore} – {sim.projectedHomeScore} {game.home_team}</b></div>
+                    <div><small>WIN PROBABILITY</small><b>{game.away_team} {sim.awayWinProbability}% · {game.home_team} {sim.homeWinProbability}%</b></div>
+                    <div><small>SPREAD COVER</small><b>{sim.awayCoverProbability==null?"No line":`${game.away_team} ${sim.awayCoverProbability}% · ${game.home_team} ${sim.homeCoverProbability}%`}</b></div>
+                    <div><small>OVER / UNDER</small><b>{sim.overProbability==null?"No line":`Over ${sim.overProbability}% · Under ${sim.underProbability}%`}</b></div>
+                    <div><small>SIMULATED TOTAL RANGE</small><b>{sim.totalRange?.[0]}–{sim.totalRange?.[1]} pts (middle 80%)</b></div>
+                    <div><small>CALIBRATION</small><b>{Number(sim.calibrationGames||0).toLocaleString()} historical games</b></div>
+                  </div>})()}
+                  <p className="trend-footnote">Simulation uses paired historical forecast errors and the core model baseline; experimental context adjustments are not included in the simulation mean.</p>
+                </section>
               </article>;
             })}
           </div>}
