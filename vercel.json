@@ -19,10 +19,6 @@
     {
       "path": "/api/current-lines",
       "schedule": "40 8 * * *"
-    },
-    {
-      "path": "/api/depth-chart-sync",
-      "schedule": "30 8 * * *"
     }
   ]
 }
