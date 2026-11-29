@@ -113,22 +113,25 @@ async function buildReport() {
 async function getPerformance(currentWeek) {
   // Preserve historical team forecasts across model-version changes. Player-model
   // releases must not make valid team-model snapshots disappear from game analysis.
-  const result = await query(`WITH latest AS (
-      SELECT DISTINCT ON (competition_type,source_game_id) *
-      FROM public.market_predictions
-      ORDER BY competition_type,source_game_id,generated_at DESC,id DESC
+  const result = await query(`WITH eligible AS (
+      SELECT p.*,g.away_score,g.home_score,g.total_points AS actual_total,
+        g.closing_spread_points,g.closing_over_under_line,g.ats_result,
+        ROW_NUMBER() OVER(PARTITION BY p.competition_type,p.source_game_id
+          ORDER BY p.generated_at DESC,p.id DESC) AS snapshot_rank
+      FROM public.market_predictions p
+      JOIN public.games g ON g.competition_type=p.competition_type
+        AND g.source_game_id=p.source_game_id
+      WHERE p.generated_at < ((g.game_date + COALESCE(g.game_time,TIME '23:59')) AT TIME ZONE 'America/New_York')
     )
-    SELECT p.*,g.away_score,g.home_score,g.total_points AS actual_total,g.ats_result
-    FROM latest p LEFT JOIN public.games g
-    ON g.competition_type=p.competition_type AND g.source_game_id=p.source_game_id
-    ORDER BY p.game_date DESC,p.game_time DESC NULLS LAST`);
+    SELECT * FROM eligible WHERE snapshot_rank=1
+    ORDER BY game_date DESC,game_time DESC NULLS LAST`);
   const scored = result.rows.filter(row => row.away_score != null && row.home_score != null);
   const winnerRows = scored.filter(row => Number(row.home_score) !== Number(row.away_score));
   const winnerHits = winnerRows.filter(row => (Number(row.predicted_home_win_probability) >= 0.5) === (Number(row.home_score) > Number(row.away_score))).length;
-  const atsRows = scored.filter(row => row.spread_points != null && row.predicted_home_cover_probability != null && row.ats_result !== "push");
-  const atsHits = atsRows.filter(row => (Number(row.predicted_home_cover_probability) >= 0.5) === (Number(row.home_score) - Number(row.away_score) > Number(row.spread_points))).length;
-  const ouRows = scored.filter(row => row.over_under_line != null && row.actual_total != null && Number(row.actual_total) !== Number(row.over_under_line));
-  const ouHits = ouRows.filter(row => (Number(row.predicted_over_probability) >= 0.5) === (Number(row.actual_total) > Number(row.over_under_line))).length;
+  const atsRows = scored.filter(row => row.closing_spread_points != null && row.predicted_home_cover_probability != null && row.ats_result !== "push");
+  const atsHits = atsRows.filter(row => (Number(row.predicted_home_cover_probability) >= 0.5) === (Number(row.home_score) - Number(row.away_score) > Number(row.closing_spread_points))).length;
+  const ouRows = scored.filter(row => row.closing_over_under_line != null && row.actual_total != null && Number(row.actual_total) !== Number(row.closing_over_under_line));
+  const ouHits = ouRows.filter(row => (Number(row.predicted_over_probability) >= 0.5) === (Number(row.actual_total) > Number(row.closing_over_under_line))).length;
   const rate = (hits, count) => count ? Number((hits / count * 100).toFixed(1)) : null;
   const confidence = ["Low","Moderate","High"].map(level => {
     const rows = winnerRows.filter(row => row.confidence === level);
