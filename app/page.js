@@ -661,7 +661,7 @@ export default function Home() {
         </details>
         <section className="prediction-phase prediction-upcoming-phase">
           <div className="prediction-phase-head prediction-upcoming-head"><div><span className="eyebrow">MODEL VS VEGAS</span><h3>This week's matchups</h3><p>Projected scores, spreads, totals and simulation results for each game.</p></div></div>
-          <div className="prediction-topline"><span className="trend-footnote">Saved current sportsbook odds · refreshes overnight or when you press the button · separate from closing lines</span><button type="button" style={buttonStyle} disabled={currentLinesBusy} onClick={refreshCurrentLines}>{currentLinesBusy?"Loading current lines…":"Refresh current Vegas lines"}</button></div>
+          <div className="prediction-topline"><span className="trend-footnote">Current sportsbook odds</span><button type="button" style={buttonStyle} disabled={currentLinesBusy} onClick={refreshCurrentLines}>{currentLinesBusy?"Loading current lines…":"Refresh current Vegas lines"}</button></div>
           {currentLinesMessage&&<div className="notice" role="status">{currentLinesMessage}</div>}
           {visiblePredictions.length===0?<div className="viz-card"><p className="empty">No uncompleted games remain in the current NFL week.</p></div>:<div className="prediction-game-grid">
             {visiblePredictions.map(game=>{
@@ -721,8 +721,9 @@ export default function Home() {
           
           <p className="trend-footnote">No spread or total is assumed when a line is blank. Add the current Vegas lines in Game Tracker, then refresh forecasts to record a line-specific prediction.</p>
         </section>
+        <details className="prediction-secondary prediction-track-record"><summary>Model track record</summary>
         <section className="prediction-phase">
-          <div className="prediction-phase-head"><span className="prediction-phase-number">03</span><div><span className="eyebrow">PHASE 3 · TRACK RECORD</span><h3>How the model performs</h3><p>Saved forecasts are matched to final scores automatically. This record uses the latest saved line snapshot for each game.</p></div></div>
+          <div className="prediction-phase-head"><span className="prediction-phase-number">03</span><div><span className="eyebrow">TRACK RECORD</span><h3>How the model performs</h3><p>Saved forecasts are matched to final scores automatically. This record uses the latest saved line snapshot for each game.</p></div></div>
           <div className="performance-cards prediction-stat-cards">
             <div className="performance-card"><span>SETTLED FORECASTS</span><strong>{predictionData.performance.settled}</strong><small>{predictionData.performance.saved} saved forecasts</small></div>
             <div className="performance-card"><span>WINNER ACCURACY</span><strong>{predictionData.performance.winner.accuracy==null?"—":predictionData.performance.winner.accuracy+"%"}</strong><small>{predictionData.performance.winner.correct} correct · {predictionData.performance.winner.incorrect} incorrect · {predictionData.performance.winner.ties} tie{predictionData.performance.winner.ties===1?"":"s"}</small></div>
@@ -732,6 +733,7 @@ export default function Home() {
           {predictionData.performance.settled===0?<div className="viz-card"><p className="empty">No saved forecasts have final scores yet. Upcoming predictions will be graded here automatically as you enter game results.</p></div>:<div className="viz-card"><div className="viz-heading"><div><span className="eyebrow">CONFIDENCE TRACKING</span><h4>Winner accuracy by confidence</h4></div></div><div className="table-wrap"><table><thead><tr><th>CONFIDENCE</th><th>SETTLED PICKS</th><th>WINNER ACCURACY</th></tr></thead><tbody>{predictionData.performance.confidence.map(row=><tr key={row.level}><td><b>{row.level}</b></td><td>{row.games}</td><td>{row.accuracy==null?"—":row.accuracy+"%"}</td></tr>)}</tbody></table></div></div>}
           {predictionData.performance.recent.length>0&&<div className="viz-card"><div className="viz-heading"><div><span className="eyebrow">LATEST SAVED FORECASTS</span><h4>Prediction history</h4></div></div><div className="table-wrap"><table><thead><tr><th>DATE</th><th>MATCHUP</th><th>MODEL WIN %</th><th>PROJECTED MARGIN</th><th>PROJECTED TOTAL</th><th>STATUS</th></tr></thead><tbody>{predictionData.performance.recent.map((row,i)=><tr key={row.game_date+row.away_team+row.home_team+i}><td>{formatDate(row.game_date)}</td><td><b>{row.away_team} @ {row.home_team}</b></td><td>{Math.round((row.predicted_home_win_probability)*100)}% home</td><td>{row.predicted_home_margin>0?row.home_team:row.away_team} {Math.abs(row.predicted_home_margin).toFixed(1)}</td><td>{row.predicted_total_points.toFixed(1)}</td><td>{row.settled?row.actual_score:"Pending"}</td></tr>)}</tbody></table></div></div>}
         </section>
+        </details>
         <p className="prediction-disclaimer">Research tool only, not betting advice. Probabilities are estimates from the data available in this tracker; missing injuries, weather, lineup changes, and market movement can materially affect outcomes. Small samples are less reliable.</p>
       </>}
     </div>}
