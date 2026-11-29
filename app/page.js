@@ -700,7 +700,6 @@ export default function Home() {
                   {(game.feature_snapshot?.away_quarterback_report?.status||game.feature_snapshot?.home_quarterback_report?.status)&&<p className="trend-footnote">QB status: {[game.feature_snapshot.away_quarterback_report,game.feature_snapshot.home_quarterback_report].filter(x=>x?.status).map(x=>(x.player||"QB")+" — "+x.status).join(" · ")}</p>}
                   <p className="trend-footnote">These are the saved pregame inputs, not proof that any single factor caused the pick.</p>
                 </section>
-                </section>
                 </details>
                 <details className="market-card-details simulation-details"><summary>Game simulation</summary>
                 <section className="market-simulation-inline">
