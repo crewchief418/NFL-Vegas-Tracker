@@ -13,7 +13,8 @@ function authorized(request) {
 export async function GET(request) {
   if(!authorized(request))return NextResponse.json({error:"Scheduled ESPN closing-line refresh requires CRON_SECRET."},{status:401});
   try {
-    const result=await refreshEspnClosingLines();
+    // Retry previously unmatched/partial completed games on every scheduled run.
+    const result=await refreshEspnClosingLines({retry:true,batchSize:80});
     return NextResponse.json({ok:true,...result});
   } catch(error) {
     console.error("Scheduled ESPN closing-line refresh failed:",error);
