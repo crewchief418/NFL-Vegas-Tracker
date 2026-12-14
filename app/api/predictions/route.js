@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "../../../lib/db";
 import { buildPredictionReport, MODEL_VERSION } from "../../../lib/predictions";
+import { TEAM_ABBR } from "../../../lib/external-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,13 +58,21 @@ async function loadExternalContext(upcoming) {
     return map;
   },new Map());
   const teamStats=byTeam(teamResult.rows), playerStats=byTeam(playerResult.rows), injuries=byTeam(injuryResult.rows);
-  // QB context is consumed below; build a dedicated team-indexed map so
-  // forecast generation does not fail with a ReferenceError before saving.
+  const defenseStats=teamResult.rows.reduce((map,row)=>{
+    const rawOpponent=String(row.payload?.opponent_team||"").trim();
+    const opponent=TEAM_ABBR[rawOpponent.toUpperCase()]||rawOpponent;
+    if(!opponent)return map;
+    if(!map.has(opponent))map.set(opponent,[]);
+    map.get(opponent).push(row);
+    return map;
+  },new Map());
   const qbStats=byTeam(playerResult.rows.filter(row=>row.position==='QB'));
   const weather=new Map(weatherResult.rows.map(row=>[`${row.competition_type}:${row.source_game_id}`,row]));
   const enriched=upcoming.map(game=>({...game,external_context:{
     homeTeamStats:teamStats.get(game.home_team)||[],
     awayTeamStats:teamStats.get(game.away_team)||[],
+    homeDefenseStats:defenseStats.get(game.home_team)||[],
+    awayDefenseStats:defenseStats.get(game.away_team)||[],
     homeQBStats:qbStats.get(game.home_team)||[],
     awayQBStats:qbStats.get(game.away_team)||[],
     homeInjuries:injuries.get(game.home_team)||[],
@@ -71,7 +80,8 @@ async function loadExternalContext(upcoming) {
     weather:weather.get(`${game.competition_type}:${game.source_game_id}`)||null
   }}));
   return {upcoming:enriched,dataSources:syncResult.rows,dataCoverage:{
-    teamStatRows:teamResult.rows.length,playerStatRows:playerResult.rows.length,qbStatRows:playerResult.rows.filter(row=>row.position==='QB').length,
+    teamStatRows:teamResult.rows.length,defenseStatRows:teamResult.rows.filter(row=>row.payload?.opponent_team).length,
+    playerStatRows:playerResult.rows.length,qbStatRows:playerResult.rows.filter(row=>row.position==='QB').length,
     currentInjuryRows:injuryResult.rows.length,weatherGames:weatherResult.rows.length
   }};
 }
