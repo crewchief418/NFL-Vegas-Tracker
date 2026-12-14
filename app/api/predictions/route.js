@@ -36,7 +36,7 @@ async function loadExternalContext(upcoming) {
     query(`WITH ranked AS (
       SELECT team,player_id,player_name,position,season,season_type,week,payload,
       ROW_NUMBER() OVER(PARTITION BY team,player_id ORDER BY CASE WHEN season_type='POST' THEN 0 ELSE 1 END,week DESC) AS rn
-      FROM public.nflverse_player_weekly_stats WHERE position IN ('QB','RB','WR','TE') AND season=$1
+      FROM public.nflverse_player_weekly_stats WHERE season=$1
     ) SELECT team,player_id,player_name,position,season,season_type,week,payload FROM ranked WHERE rn <= 6 ORDER BY team,player_name,CASE WHEN season_type='POST' THEN 0 ELSE 1 END,week DESC`,[currentSeason]),
     query(`SELECT team,player_id,player_name,position,report_status,practice_status,injury,week
       FROM public.nflverse_injury_reports
